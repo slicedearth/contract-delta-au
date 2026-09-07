@@ -24,7 +24,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python -m pip install --upgrade pip==26.1.2
+          python -m pip install --upgrade pip==26.2.1
           python -m pip install -e '.[dev]'
 
       - name: Lint Python
@@ -51,7 +51,7 @@ jobs:
           cache-dependency-path: site/package-lock.json
 
       - name: Set up npm
-        run: npm install --global npm@12.0.1
+        run: npm install --global npm@12.0.2
 
       - name: Install site dependencies
         working-directory: site
