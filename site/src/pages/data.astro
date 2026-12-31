@@ -1,136 +1,89 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import Directory from "../components/Directory.astro";
+import Activity from "../components/Activity.astro";
+import Icon from "../components/Icon.astro";
 import rawDashboard from "../data/dashboard.json";
 import type { Dashboard } from "../types";
 import { formatDate, formatMoney } from "../lib/format";
+import { countText } from "../lib/register";
+import "../styles/data.css";
 
 const dashboard = rawDashboard as Dashboard;
 const base = import.meta.env.BASE_URL;
-const coverage = dashboard.source.coverage;
-const boundedCoverage = coverage.mode === "bounded_amendments";
+const {source,stats,agencies,suppliers} = dashboard;
+const coverage = source.coverage;
+const sections = ["Overview","Agencies","Suppliers","Downloads"];
+const files = [
+  {name:"Changes",format:"CSV",text:"One row per field change, including source links.",path:"data/change-events.csv"},
+  {name:"Changes",format:"JSON",text:"Field comparisons, release IDs and evidence hashes.",path:"data/change-events.json"}
+];
 ---
-
-<BaseLayout
-  title="Data and downloads | ContractDelta AU"
-  description="Download ContractDelta change events and inspect agency and supplier summaries."
->
-  <header class="page-hero">
-    <h1>Data and downloads</h1>
-    <p>Download changes, compare agencies and suppliers, or check which notices were included.</p>
-  </header>
-
-  <section class="download-band">
-    <div>
-      <span>01</span>
-      <h2>Change events CSV</h2>
-      <p>One row per changed field, with before and after values, an official record link, and the OCDS JSON source.</p>
-      <a class="button button--primary" href={`${base}data/change-events.csv`} download>Download CSV ↓</a>
-    </div>
-    <div>
-      <span>02</span>
-      <h2>Change events JSON</h2>
-      <p>Structured events with release IDs, evidence hashes, calculations, and plain language.</p>
-      <a class="button button--primary" href={`${base}data/change-events.json`} download>Download JSON ↓</a>
-    </div>
-    <div>
-      <span>03</span>
-      <h2>Per-contract evidence</h2>
-      <p>Each contract timeline links the official notice, OCDS JSON, and a dedicated evidence bundle.</p>
-      <a class="button button--ghost-dark" href={`${base}#changes`}>Browse contracts →</a>
-    </div>
-  </section>
-
-  <section class="content-section data-summary-section">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow"><span></span> Dataset status</p>
-        <h2>What is currently published</h2>
-      </div>
-      <p class="updated-stamp">Latest source record<br /><strong>{formatDate(dashboard.latest_source_modified_at, true)}</strong></p>
-    </div>
-    <div class="data-stat-grid">
-      <div><span>Changed contracts</span><strong>{dashboard.stats.changed_contracts}</strong></div>
-      <div><span>Amendments tracked</span><strong>{dashboard.stats.amendments_tracked}</strong></div>
-      <div><span>Field events</span><strong>{dashboard.stats.change_events}</strong></div>
-      <div><span>Current reported value</span><strong>{formatMoney(dashboard.stats.current_reported_value)}</strong></div>
-    </div>
-  </section>
-
-  <section class="summary-tables">
-    <section>
-      <div class="table-heading">
-        <div><p class="eyebrow"><span></span> By agency</p><h2>Amendment activity</h2></div>
-        <span>Neutral counts</span>
-      </div>
-      <div class="responsive-table">
-        <table>
-          <thead><tr><th>Agency</th><th>Changed contracts</th><th>Events</th><th>Reported value</th></tr></thead>
-          <tbody>
-            {dashboard.agencies.map((agency) => (
-              <tr><th scope="row">{agency.name}</th><td>{agency.contracts}</td><td>{agency.events}</td><td>{formatMoney(agency.reported_value)}</td></tr>
-            ))}
-          </tbody>
-        </table>
+<BaseLayout title="Data and downloads | ContractDelta AU"
+  description="Download published changes, compare agencies and suppliers, and check coverage.">
+  <div class="page data-page">
+    <header class="page-heading">
+      <h1>Data and downloads</h1>
+      <p>Compare agencies and suppliers, check coverage or download the records.</p>
+    </header>
+    <nav class="data-nav" aria-label="Data sections">
+      {sections.map(label=><a href={"#"+label.toLowerCase()}>{label}</a>)}
+    </nav>
+    <section id="overview" class="data-panel">
+      <h2 class="visually-hidden">Overview</h2>
+      <dl class="stats">
+        <div><dt>Changed contracts</dt><dd>{countText(stats.changed_contracts)}</dd></div>
+        <div><dt>Amendments</dt><dd>{countText(stats.amendments_tracked)}</dd></div>
+        <div><dt>Field changes</dt><dd>{countText(stats.change_events)}</dd></div>
+        <div><dt>Current reported value</dt><dd>{formatMoney(stats.current_reported_value)}</dd></div>
+      </dl>
+      <p class="note">Values are reported maximums over the life of each contract, not expenditure.</p>
+      <section id="coverage" class="scope">
+        <div><h2>Collection coverage</h2>
+          <p>Latest source record: {formatDate(dashboard.latest_source_modified_at,true)}</p></div>
+        <div>
+          {coverage.mode==="bounded_amendments" ? <>
+            <p>From {formatDate(coverage.query_start?.slice(0,10) ?? null)} to {formatDate(coverage.query_end?.slice(0,10) ?? null)} (UTC),{" "}
+              {coverage.amended_contracts_discovered ?
+                <><strong>{countText(coverage.amended_contracts_selected)} of {countText(coverage.amended_contracts_discovered)}</strong> amended contracts were selected. {countText(coverage.amended_contracts_skipped)} fell outside the limit.</>
+                : "the query found no eligible amendments."}</p>
+            <p>Each interval covers up to {coverage.max_amended_contracts} amended contracts, prioritised by reported value. This is a selection, not a complete record of procurement.</p>
+          </> : <p>{coverage.selection_method}</p>}
+          <a href={base+"methodology/#collection"}>How notices are selected →</a>
+        </div>
+      </section>
+      <h2>Amendment activity</h2>
+      <p class="note">Top five by field changes across all published versions. One amendment can change several fields.</p>
+      <div class="charts">
+        <Activity entries={agencies} title="Agencies" href="#agencies" />
+        <Activity entries={suppliers} title="Suppliers" href="#suppliers" />
       </div>
     </section>
-    <section>
-      <div class="table-heading">
-        <div><p class="eyebrow"><span></span> By supplier</p><h2>Source appearances</h2></div>
-        <span>Neutral counts</span>
-      </div>
-      <div class="responsive-table">
-        <table>
-          <thead><tr><th>Supplier</th><th>Changed contracts</th><th>Events</th><th>Reported value</th></tr></thead>
-          <tbody>
-            {dashboard.suppliers.map((supplier) => (
-              <tr><th scope="row">{supplier.name}</th><td>{supplier.contracts}</td><td>{supplier.events}</td><td>{formatMoney(supplier.reported_value)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div class="data-panel" id="agencies"><Directory id="agencies" entries={agencies} /></div>
+    <div class="data-panel" id="suppliers"><Directory id="suppliers" entries={suppliers} /></div>
+    <section class="data-panel" id="downloads">
+      <h2>Downloads</h2>
+      <ul class="file-list" role="list">
+        {files.map(file=><li>
+          <div><h3>{file.name} · {file.format}</h3><p class="note">{file.text}</p></div>
+          <a class="button" href={base+file.path} download><Icon name="download" /> Download {file.format}</a>
+        </li>)}
+        <li>
+          <div><h3>Contract evidence</h3><p class="note">Each timeline has a JSON file containing that contract’s versions and changes.</p></div>
+          <a class="button" href={base}>Browse contracts →</a>
+        </li>
+      </ul>
+      <section class="licence">
+        <h2>Source and licence</h2>
+        <p>AusTender Contract Notice data is attributed to the Australian Government Department
+          of Finance and used under the <a href={source.license} rel="noreferrer">Creative Commons Attribution 3.0 Australia licence</a>.</p>
+        <p>{source.adaptation_notice} The MIT licence for the code does not apply to the source data.</p>
+        <p>Contact details, ABNs and street addresses are excluded. The JSON export includes the publisher, licence and adaptation notice for each change.</p>
+      </section>
     </section>
-  </section>
-
-  <section id="coverage" class="attribution-panel">
-    <div><span aria-hidden="true">◎</span><h2>Collection coverage</h2></div>
-    <div>
-      <p>{coverage.selection_method}</p>
-      {boundedCoverage && (
-        <>
-          <p>
-            The most recent interval ran from
-            {` ${formatDate(coverage.query_start?.slice(0, 10) ?? null)}`} to
-            {` ${formatDate(coverage.query_end?.slice(0, 10) ?? null)}`}. It selected
-            {` ${coverage.amended_contracts_selected}`} of
-            {` ${coverage.amended_contracts_discovered}`} amendment contracts and left
-            {` ${coverage.amended_contracts_skipped}`} outside the per-interval cap of
-            {` ${coverage.max_amended_contracts}`}.
-          </p>
-          <p>
-            Coverage is intentionally not exhaustive. An omitted contract is outside this
-            collection boundary; it is not evidence that the contract was unchanged or
-            unimportant.
-          </p>
-        </>
-      )}
-      <a class="text-link" href={`${base}methodology/#collection`}>Read the collection method →</a>
-    </div>
-  </section>
-
-  <section class="attribution-panel">
-    <div><span aria-hidden="true">§</span><h2>Source and licence</h2></div>
-    <div>
-      <p>
-        AusTender Contract Notice data is attributed to the Australian Government Department
-        of Finance and used under the Creative Commons Attribution 3.0 Australia licence.
-      </p>
-      <p>{dashboard.source.adaptation_notice}</p>
-      <p>
-        ContractDelta is independent and does not republish contacts, email addresses, ABNs,
-        or street addresses. Each downloadable event carries the publisher, licence URI, and
-        adaptation notice; the repository's MIT Licence does not relicense source-derived data.
-      </p>
-      <a class="text-link" href={dashboard.source.license} rel="noreferrer">Read the data licence ↗</a>
-    </div>
-  </section>
+  </div>
 </BaseLayout>
+<script>
+  import { setupDataPage } from "../lib/data-page";
+  setupDataPage();
+</script>

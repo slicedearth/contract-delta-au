@@ -1,0 +1,18 @@
+---
+import type { Summary } from "../types";
+import { activity } from "../lib/directory";
+import { countText } from "../lib/register";
+interface Props { title: string; href: string; entries: Summary[] }
+const {title,href,entries} = Astro.props;
+const rows = activity(entries);
+---
+<section class="activity">
+  <h3>{title}</h3>
+  <ol role="list">
+    {rows.map(row => <li>
+      <span>{row.name}</span><b>{countText(row.events)}</b>
+      <div aria-hidden="true"><span style={{width:row.percent+"%"}}></span></div>
+    </li>)}
+  </ol>
+  <a href={href}>View all {title.toLowerCase()} →</a>
+</section>

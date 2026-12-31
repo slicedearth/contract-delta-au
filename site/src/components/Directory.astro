@@ -1,0 +1,47 @@
+---
+import type { Summary } from "../types";
+import { formatMoney } from "../lib/format";
+import { countText } from "../lib/register";
+import { directoryRows } from "../lib/directory";
+interface Props { id: "agencies" | "suppliers"; entries: Summary[] }
+const { id,entries } = Astro.props;
+const agency = id === "agencies";
+const noun = agency ? "Agency" : "Supplier";
+const titles = { name: noun, contracts: "Contracts", events: "Changes", reported_value: "Reported value" };
+const sorted = directoryRows(entries, "", "events", true);
+const base = import.meta.env.BASE_URL;
+---
+<section class="directory" data-directory={id}>
+  <h2>{agency ? "Agencies" : "Suppliers"}</h2>
+  <p class="note">{agency ? "Select an agency to filter the register." : "Suppliers with withheld names are excluded."} Counts include individual field changes.</p>
+  <div class="directory-tools" hidden>
+    <label><span class="visually-hidden">Search {id}</span>
+      <input type="search" placeholder={"Search " + id} autocomplete="off"/>
+    </label>
+    <label class="mobile-sort">Sort by
+      <select>{Object.entries(titles).map(([key,label])=>
+        <option value={key} selected={key==="events"}>{label}</option>)}</select>
+    </label>
+    <button type="button" class="mobile-sort" data-order aria-label="Reverse sort order">↓</button>
+    <p role="status"></p>
+    <div class="directory-pager">
+      <button data-prev aria-label={"Previous page of "+id}>←</button>
+      <button data-next aria-label={"Next page of "+id}>→</button>
+    </div>
+  </div>
+  <table aria-label={id}>
+    <thead><tr>{Object.entries(titles).map(([key,label])=>
+      <th scope="col" aria-sort={key==="events" ? "descending":undefined}>
+        <span>{label}</span><button data-sort={key} hidden>{label}</button>
+      </th>)}</tr></thead>
+    <tbody>
+      {sorted.map(row => <tr data-contracts={row.contracts} data-events={row.events} data-value={row.reported_value}>
+        <th scope="row">{agency ? <a href={base+"?agency="+encodeURIComponent(row.name)}>{row.name}</a> : row.name}</th>
+        <td><span>Contracts </span>{countText(row.contracts)}</td>
+        <td><span>Changes </span>{countText(row.events)}</td>
+        <td><span>Reported value </span>{formatMoney(row.reported_value)}</td>
+      </tr>)}
+    </tbody>
+  </table>
+  <p class="note">Reported values are contract maximums, not annual expenditure.</p>
+</section>
