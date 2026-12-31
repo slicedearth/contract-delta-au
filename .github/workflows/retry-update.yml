@@ -1,0 +1,32 @@
+name: Retry missed contract update
+
+on:
+  schedule:
+    - cron: "37 3 * * 4"
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request a catch-up only when this week's data is missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          monday=$(date -u -d 'last monday' +%F)
+          through=$(gh api "repos/$GH_REPO/contents/site/src/data/update-status.json?ref=main" \
+            -H 'Accept: application/vnd.github.raw+json' --jq '.coverage.query_end[:10]')
+          if [[ ! "$through" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
+             [[ "$through" != "$(date -u -d "$through" +%F)" ]]; then
+            echo "::error::Invalid public coverage date"
+            exit 1
+          fi
+          if [[ "$through" < "$monday" ]]; then
+            gh workflow run update-data.yml --ref main -f lookback_days=11
+          else
+            echo "Already updated through $through."
+          fi

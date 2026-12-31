@@ -44,14 +44,14 @@ jobs:
           ssh-key: ${{ secrets.PRIVATE_DATA_DEPLOY_KEY }}
 
       - name: Set up Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
           cache: pip
 
       - name: Install pipeline
         run: |
-          python -m pip install --upgrade pip==26.2.1
+          python -m pip install --upgrade pip
           python -m pip install -e '.[dev]'
 
       - name: Resume bounded history
@@ -79,14 +79,14 @@ jobs:
         run: contract-delta check-source-links
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
           cache: npm
           cache-dependency-path: site/package-lock.json
 
       - name: Set up npm
-        run: npm install --global npm@12.0.2
+        run: npm install --global npm@12
 
       - name: Verify site build
         working-directory: site
