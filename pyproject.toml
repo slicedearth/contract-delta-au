@@ -32,6 +32,7 @@ packages = ["src/contract_delta"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config -q"
+pythonpath = ["scripts"]
 testpaths = ["tests"]
 
 [tool.ruff]

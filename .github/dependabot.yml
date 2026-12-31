@@ -9,6 +9,14 @@ updates:
       time: "18:00"
       timezone: Australia/Melbourne
     open-pull-requests-limit: 5
+    groups:
+      python-routine:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
 
   - package-ecosystem: npm
     directory: /site
@@ -18,6 +26,14 @@ updates:
       time: "18:00"
       timezone: Australia/Melbourne
     open-pull-requests-limit: 5
+    groups:
+      site-routine:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+      site-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
     ignore:
       - dependency-name: typescript
         update-types:
@@ -31,3 +47,11 @@ updates:
       time: "18:00"
       timezone: Australia/Melbourne
     open-pull-requests-limit: 5
+    groups:
+      actions-routine:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: ["patch", "minor"]

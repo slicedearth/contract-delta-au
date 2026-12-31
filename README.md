@@ -71,8 +71,7 @@ export on demand, search the full dataset, and paginate matching results in the 
 
 ## Local development
 
-Requirements: Python 3.12+ and Node.js 24 LTS. Python 3.14 and npm 12 are used by
-automation; Python 3.12 remains the supported compatibility floor.
+Use Python 3.12 or later, Node.js 26 and npm 12. Automation uses Python 3.14.
 
 ```bash
 python3 -m venv .venv
@@ -160,10 +159,16 @@ source-record content.
 The public repository uses standard GitHub-hosted Actions and GitHub Pages. No application
 server, database, account system, or paid production API is required. A repository-scoped
 deploy key is stored as an Actions secret and grants access only to the private data
-repository. The weekly updater also supports manual runs, commits durable data privately,
-and commits only non-identifying update status publicly. Successful update and backfill runs
-then trigger deployment from the latest public and private revisions; failed data workflows do
-not publish a new site build.
+repository. The updater runs on Mondays at 03:37 UTC, commits durable data privately
+and commits only non-identifying update status publicly. On Thursdays at 03:37 UTC a
+second workflow checks the public coverage date. If it predates Monday, the workflow
+requests one 11-day lookback with the same 20-contract limit. A successful update or
+backfill triggers deployment. Failed data runs do not publish a new build.
+
+For a longer interruption, use **Backfill contract history** for the missing dates,
+then **Update contract data** to refresh the latest window. Both support manual runs.
+Check the Actions tab after extended inactivity in case scheduled workflows need to be
+re-enabled.
 
 Expected recurring hosting cost: **$0** for a public repository using standard runners and
 the included static deployment. Bounded collection keeps request volume, repository growth,
@@ -171,7 +176,8 @@ and static build time predictable.
 
 Current runtime and dependency choices, including deliberate compatibility constraints, are
 recorded in [the dependency policy](docs/dependency-policy.md). Dependabot checks Python,
-site, and workflow dependencies each week.
+site and workflow dependencies each week. Eligible patch and minor updates merge after
+CI and request a site rebuild. Major upgrades and unclassified changes need review.
 
 ## Primary sources and attribution
 

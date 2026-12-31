@@ -1,30 +1,38 @@
 # Dependency policy
 
-ContractDelta uses current stable dependencies where they are compatible with the supported
-runtimes and build tooling. Weekly Dependabot checks cover Python, npm, and GitHub Actions.
+Dependabot checks Python, npm and GitHub Actions on Mondays at 18:00 Melbourne time.
+Each ecosystem groups patch and minor releases together. Security fixes have separate
+groups so they can arrive without waiting for the weekly version check.
 
-## Runtime choices
+## Automatic merges
 
-- Python 3.14 is used in automation. Python 3.12 remains the compatibility floor so the
-  command-line pipeline can run on widely available installations.
-- Node.js 24 is the current production LTS line. Node.js 26 is a Current release and is not
-  used for deployment until it reaches LTS.
-- pip 26 and npm 12 are installed explicitly in automation; the npm version is also recorded
-  in `package.json`.
+1. Read-only pull request CI runs linting, tests, coverage, dependency audits, the static
+   build and a Chrome check of full-dataset filtering on a public fixture.
+2. A separate workflow loads the merge policy from the default branch after successful
+   CI. It does not run pull request code or consume pull request artefacts. It accepts
+   only open, non-draft Dependabot pull requests from this repository to `main` with one
+   verified bot commit matching the CI revision.
+3. Every update must be a patch or minor release. For fixes without an update type, the
+   signed commit must identify an increase within one major version. Allowed files are
+   the Python manifest, the site lockfile with its optional manifest, or changes solely
+   to pinned action references in existing workflows.
+4. CI must be green. Pending or failed checks, change requests and branch protection
+   can prevent the merge. The workflow requests a squash merge for the exact tested
+   commit, then requests a Pages build only if the merge succeeded.
 
-## Compatibility constraints
+Review major upgrades, unrecognised changes and blocked pull requests manually. A new
+commit needs a fresh CI run. If the repository token cannot merge a workflow change,
+review that change manually. No personal token or protection bypass is required.
+To suspend automatic merges, disable **Merge compatible Dependabot updates** in Actions.
 
-- TypeScript 6.0.3 is retained because the current stable `@astrojs/check` peer range supports
-  TypeScript 5 and 6, but not TypeScript 7. Dependabot ignores TypeScript major-version
-  updates until the checker declares support for the next major; minor and patch updates
-  remain enabled.
-- Python and npm dependencies use upper major-version bounds where a future breaking release
-  should be reviewed before adoption.
-- npm install scripts are denied by default. The versioned `esbuild` installer required by
-  Astro is the only package script approved in `package.json`; the optional `fsevents`
-  installer is explicitly denied.
-- Workflow actions are pinned to the immutable commit for their current stable release. The
-  adjacent version comment allows Dependabot to keep the pins current.
+## Runtime and compatibility
 
-Dependency updates must pass linting, tests, vulnerability audits, the static build, and a
-browser check before they are merged.
+- Automation uses Python 3.14, Node.js 26, the current pip release for that Python
+  interpreter and the latest npm 12 release. Python 3.12 remains supported locally.
+- TypeScript stays on version 6 while the site checker supports only 5 and 6. The
+  Dependabot configuration ignores TypeScript major updates until that range changes.
+- The site allows no package install scripts. Overrides scoped to `svgo` select patched
+  CSS selector packages. Remove the overrides when the upstream dependency ranges
+  resolve to patched versions without them.
+- Action references use full commit hashes and adjacent release comments. The
+  repository token can request a deployment after a merge without a second push.
