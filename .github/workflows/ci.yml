@@ -63,6 +63,10 @@ jobs:
         working-directory: site
         run: npm run check
 
+      - name: Test register grouping and pagination
+        working-directory: site
+        run: npm test
+
       - name: Audit site dependencies
         working-directory: site
         run: npm audit --audit-level=high
