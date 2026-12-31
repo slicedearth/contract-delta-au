@@ -1,22 +1,22 @@
 {
-  "change_events_in_private_state": 3179,
-  "contracts_in_private_state": 254,
+  "change_events_in_private_state": 4321,
+  "contracts_in_private_state": 361,
   "coverage": {
-    "amended_contracts_discovered": 557,
+    "amended_contracts_discovered": 539,
     "amended_contracts_selected": 20,
-    "amended_contracts_skipped": 537,
+    "amended_contracts_skipped": 519,
     "max_amended_contracts": 20,
     "mode": "bounded_amendments",
-    "query_end": "2026-09-13T23:59:59.999999Z",
-    "query_start": "2026-09-07T00:00:00Z",
+    "query_end": "2026-11-08T23:59:59.999999Z",
+    "query_start": "2026-11-02T00:00:00Z",
     "selection_method": "Explicit amendment contracts were ranked by current reported value, then source modification time and contract ID. Only the highest-ranked bounded set was processed."
   },
-  "data_revision": "c65c1d74267fc68f5e947e51ddec64899a091928",
-  "latest_source_modified_at": "2026-09-11T06:30:14Z",
+  "data_revision": "df6be3c7f8a7dcd3376b502e9fa0b733e1e79aa2",
+  "latest_source_modified_at": "2026-11-06T03:20:28Z",
   "privacy_redactions": {
     "descriptions": 0,
     "supplier_names": 0
   },
-  "retrieved_at": "2026-12-31T18:50:03.288882Z",
+  "retrieved_at": "2026-12-31T19:02:09.073568Z",
   "schema_version": "1.1"
 }
