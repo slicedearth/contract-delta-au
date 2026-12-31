@@ -1,3 +1,4 @@
+import { latestFirst } from "./order.ts";
 import type { ChangeEvent } from "../types";
 import { formatDate, formatMoney, formatValue } from "./format.ts";
 
@@ -27,9 +28,7 @@ export const groupContracts = (events: ChangeEvent[]): RegisterRow[] => {
       row.event = event;
     }
   }
-  return [...contracts.values()].sort(
-    (a, b) => Date.parse(b.event.detected_at) - Date.parse(a.event.detected_at)
-  );
+  return [...contracts.values()].sort((a, b) => latestFirst(a.event, b.event));
 };
 
 export const viewPath = (base: string, view: View, page = 1) => {
@@ -66,6 +65,7 @@ export const rowText = ({ event, count }: RegisterRow, view: View) => {
     detail = field;
   }
   return {
+    field,
     title: event.description || "Contract record",
     notice: event.notice_id,
     date: formatDate(event.detected_at),

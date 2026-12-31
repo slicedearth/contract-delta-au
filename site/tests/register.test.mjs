@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getChangePage, getChangePageCount } from "../src/lib/pagination.ts";
 import { groupContracts, resultText, rowText, viewPath } from "../src/lib/register.ts";
+import { latestFirst, readOrder, sortRows } from "../src/lib/order.ts";
 
 const change = (id, amendment, extra = {}) => ({
   contract_id: id,
@@ -24,6 +25,32 @@ test("uses the newer correction for the same amendment and sorts by source time"
   const newer = change("CN2", 2, { detected_at: "2026-12-01T00:00:00Z" });
   const rows = groupContracts([change("CN1", 1), newer, change("CN2", 2)]);
   assert.deepEqual(rows[0], { event: newer, count: 2 });
+});
+
+test("breaks source timestamp ties by numeric amendment, including double digits", () => {
+  const entries = [change("CN1", 9), change("CN1", 28), change("CN1", 6)];
+  const rows = entries.map((event) => ({ event, count: 1 }));
+  assert.deepEqual(
+    entries
+      .slice()
+      .sort(latestFirst)
+      .map((e) => e.notice_id),
+    ["CN1-A28", "CN1-A9", "CN1-A6"]
+  );
+  assert.equal(sortRows(rows, readOrder("date"))[0].event.notice_id, "CN1-A6");
+  assert.deepEqual(readOrder("invalid"), { key: "date", descending: true });
+});
+
+test("orders numeric values across the whole result set and separates unlike units", () => {
+  const money = Array.from({ length: 60 }, (_, i) =>
+    change("CN" + i, 1, { absolute_change: String(i) })
+  );
+  const days = change("CN61", 1, { field_name: "contract_end_date", duration_change_days: 120 });
+  const rows = groupContracts([days, ...money]);
+  const sorted = sortRows(rows, readOrder("-change"));
+  assert.equal(getChangePage(sorted, 1)[0].event.absolute_change, "59");
+  assert.equal(sorted.at(-1).event, days);
+  assert.equal(sortRows(rows, readOrder("change"))[0].event.absolute_change, "0");
 });
 
 test("pages over distinct contracts after grouping and retains all events", () => {
