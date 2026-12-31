@@ -1,0 +1,87 @@
+.guide {
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(12rem, 22%) minmax(0, 72ch);
+  gap: clamp(2rem, 6vw, 7rem);
+  padding-top: 1.8rem;
+  line-height: 1.7;
+}
+.guide nav {
+  align-self: start;
+  display: grid;
+  gap: 0.5rem;
+  position: sticky;
+  top: 1.5rem;
+  font-size: 0.9rem;
+}
+.guide nav a {
+  text-decoration: none;
+  width: fit-content;
+}
+.guide nav a:hover {
+  text-decoration: underline;
+}
+.guide section + section {
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+  margin-top: 1.5rem;
+}
+.guide section:target h2 {
+  color: var(--link);
+  box-shadow: -3px 0 var(--accent);
+  padding-left: 0.7rem;
+}
+.guide p,
+.guide ul,
+.guide dl {
+  margin: 0.75rem 0 0;
+}
+.guide ul {
+  padding-left: 1.25rem;
+}
+.guide li + li {
+  margin-top: 0.55rem;
+}
+.guide dl {
+  border-left: 3px solid var(--accent);
+  padding: 0.2rem 1.1rem;
+  background: var(--soft);
+}
+.guide dl > div {
+  padding: 0.9rem 0;
+}
+.guide dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.guide dt {
+  font-weight: 630;
+}
+.guide dd + dd {
+  margin-top: 0.4rem;
+}
+.guide code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+@media (max-width: 780px) {
+  .guide {
+    display: block;
+    padding: 1rem 0;
+    font-size: 0.95rem;
+  }
+  .guide nav {
+    position: static;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.2rem 1rem;
+    margin-bottom: 1.4rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1rem;
+  }
+  .guide nav strong {
+    grid-column: 1/-1;
+  }
+  .guide nav a {
+    padding: 0.35rem 0;
+    font-size: 0.85rem;
+  }
+}
