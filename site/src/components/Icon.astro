@@ -1,0 +1,17 @@
+---
+const paths = {
+  brand: "M1 21 12 2l11 19H1Zm6-3h10l-5-9-5 9Z",
+  search: "M17.5 10a7.5 7.5 0 1 0-15 0 7.5 7.5 0 1 0 15 0ZM15.3 15.3 22 22",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  next: "m9 5 7 7-7 7",
+  down: "m6 9 6 6 6-6",
+  external: "M6 18 18 6M6 6h12v12",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  filters: "M3 6h5m4 0h9M8 4v4h4V4zM3 17h11m4 0h3m-7-2v4h4v-4z"
+};
+interface Props { name: keyof typeof paths }
+const { name } = Astro.props;
+---
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d={paths[name]} fill={name === "brand" ? "currentColor" : undefined} stroke={name === "brand" ? "none" : undefined} />
+</svg>

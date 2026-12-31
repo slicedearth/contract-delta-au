@@ -1,0 +1,13 @@
+---
+import ChangeFeed from "../../components/ChangeFeed.astro";
+import rawDashboard from "../../data/dashboard.json";
+import { groupContracts } from "../../lib/register";
+import { getChangePageCount } from "../../lib/pagination";
+
+export function getStaticPaths() {
+  const pages = getChangePageCount(groupContracts(rawDashboard.events).length);
+  return Array.from({ length: pages - 1 }, (_, i) => ({ params: { page: String(i + 2) } }));
+}
+---
+
+<ChangeFeed view="contracts" page={Number(Astro.params.page)} />
