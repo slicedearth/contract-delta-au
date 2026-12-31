@@ -8,13 +8,14 @@ import type { Dashboard } from "../types";
 import { formatDate } from "../lib/format";
 import { CHANGE_PAGE_SIZE, getChangePage, getChangePageCount } from "../lib/pagination";
 import { countText, groupContracts, resultText, viewPath, type View } from "../lib/register";
+import { latestFirst, sortLabels } from "../lib/order";
 import "../styles/register.css";
 
 interface Props { view: View; page: number }
 const { view, page } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const dashboard = rawDashboard as Dashboard;
-const events = dashboard.events;
+const events = dashboard.events.slice().sort(latestFirst);
 const contracts = groupContracts(events);
 const grouped = view === "contracts";
 const total = grouped ? contracts.length : events.length;
@@ -100,20 +101,36 @@ const title = (grouped ? "Contract changes" : "All changes") + (page > 1 ? ", pa
       </div>
     </form>
     <noscript><p>Search and filters need JavaScript. Use the page links to browse all records.</p></noscript>
+    <div class="active-filters" data-chips hidden></div>
     <p role="alert" data-filter-note hidden></p>
-    <div id="change-results" class="result-line">
-      <div>
-        <span aria-live="polite" data-result-summary tabindex="-1">{resultText(first, first + rows.length - 1, total, view)}</span>
-        <button type="button" data-clear hidden>Clear filters</button>
+    <div class="sticky-head">
+      <div id="change-results" class="result-line">
+        <div>
+          <span aria-live="polite" data-result-summary tabindex="-1">{resultText(first, first + rows.length - 1, total, view)}</span>
+          <button type="button" data-clear hidden>Clear filters</button>
+        </div>
+        <span class="sort-note">Latest changes first</span>
+        <div class="register-options" hidden>
+          <label>Sort by
+            <select data-order>
+              {Object.entries(sortLabels).map(([key,label])=><option value={key}>{label}</option>)}
+            </select>
+          </label>
+          <button type="button" data-reverse aria-label="Sort ascending">↓</button>
+          <button type="button" data-density aria-pressed="false"><Icon name="rows" /> Compact</button>
+        </div>
+        <ChangePagination {...pagination} position="top" />
       </div>
-      <span class="sort-note">Latest changes first</span>
-      <ChangePagination {...pagination} position="top" />
+      <div class="register-columns">
+        {Object.entries(sortLabels).filter(([key])=>key!=="date").map(([key,label])=>(
+          <span>
+            <span>{key==="change" && grouped ? "Latest change" : label}</span>
+            <button type="button" data-sort={key} hidden></button>
+          </span>
+        ))}
+      </div>
     </div>
     <div class="register-table">
-      <div class="register-columns" aria-hidden="true">
-        <span>Contract</span><span>Agency</span><span>Before</span><span>After</span>
-        <span data-column>{grouped ? "Latest change" : "Change"}</span>
-      </div>
       <ul data-change-grid aria-label="Contract changes" role="list">
         {rows.map(row => <ChangeCard row={row} view={view} />)}
       </ul>

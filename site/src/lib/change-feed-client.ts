@@ -1,3 +1,4 @@
+import { readOrder, sortRows, sortLabels, type Order, type SortKey } from "./order";
 import type { ChangeEvent } from "../types";
 import {
   countText,
@@ -136,18 +137,24 @@ const renderRow = (template: HTMLElement, row: RegisterRow, view: View, base: st
   item.querySelectorAll<HTMLAnchorElement>("[data-timeline]").forEach((link) => {
     link.href = base + "contracts/" + encodeURIComponent(event.contract_id) + "/";
   });
+  const historyLink = item.querySelector<HTMLAnchorElement>("[data-history]")!;
+  historyLink.href = base + "contracts/" + encodeURIComponent(event.contract_id) + "/#history";
+  historyLink.hidden = view !== "contracts";
+  item.querySelector<HTMLElement>("[data-field-label]")!.hidden = view === "contracts";
   item.querySelector<HTMLAnchorElement>("[data-official]")!.href = event.official_record_url;
   item.querySelector<HTMLAnchorElement>("[data-json]")!.href = event.source_url;
   item.querySelector("details")!.open = false;
   return item;
 };
 
-const pageHref = (base: string, view: View, filters: Filters, page: number) => {
+const pageHref = (base: string, view: View, filters: Filters, page: number, order: Order) => {
   const filtered = hasActiveFilters(filters);
   const url = new URL(viewPath(base, view, filtered ? 1 : page), window.location.origin);
   for (const name of FILTER_NAMES) {
     if (filters[name]) url.searchParams.set(name, filters[name]);
   }
+  if (order.key !== "date" || !order.descending)
+    url.searchParams.set("sort", (order.descending ? "-" : "") + order.key);
   if (filtered && page > 1) url.searchParams.set(FILTER_PAGE_PARAMETER, String(page));
   return url.pathname + url.search;
 };
@@ -270,7 +277,7 @@ export const setupChangeFeed = () => {
   const form = feed.querySelector<HTMLFormElement>("[data-filters]")!;
   const grid = feed.querySelector<HTMLElement>("[data-change-grid]")!;
   const table = feed.querySelector<HTMLElement>(".register-table")!;
-  const results = feed.querySelector<HTMLElement>(".result-line")!;
+  const results = feed.querySelector<HTMLElement>(".sticky-head")!;
   const note = feed.querySelector<HTMLElement>("[data-filter-note]")!;
   const summary = feed.querySelector<HTMLElement>("[data-result-summary]")!;
   const clear = feed.querySelector<HTMLButtonElement>("[data-clear]")!;
@@ -293,11 +300,92 @@ export const setupChangeFeed = () => {
   narrow.addEventListener("change", setPrompt);
   setPrompt();
 
+  const options = feed.querySelector<HTMLElement>(".register-options")!;
+  const select = options.querySelector("select")!;
+  const reverse = options.querySelector<HTMLButtonElement>("[data-reverse]")!;
+  const density = options.querySelector<HTMLButtonElement>("[data-density]")!;
+  const chips = feed.querySelector<HTMLElement>("[data-chips]")!;
+  const headings = feed.querySelectorAll<HTMLButtonElement>("[data-sort]");
+  const urlOrder = () => readOrder(new URL(location.href).searchParams.get("sort"));
+  let order = urlOrder();
+  options.hidden = false;
+  feed.querySelector<HTMLElement>(".sort-note")!.hidden = true;
+
+  const setDensity = (compact: boolean) => {
+    feed.classList.toggle("compact", compact);
+    density.setAttribute("aria-pressed", String(compact));
+  };
+  try {
+    setDensity(localStorage.getItem("contractdelta:density") === "compact");
+  } catch {
+    setDensity(false);
+  }
+  density.addEventListener("click", () => {
+    const compact = !feed.classList.contains("compact");
+    setDensity(compact);
+    try {
+      localStorage.setItem("contractdelta:density", compact ? "compact" : "comfortable");
+    } catch {
+      // The control also works when storage is disabled.
+    }
+  });
+
+  const displaySort = (current: View, filtered: boolean) => {
+    select.value = order.key;
+    reverse.textContent = order.descending ? "↓" : "↑";
+    reverse.setAttribute(
+      "aria-label",
+      order.descending ? "Sorted descending. Sort ascending" : "Sorted ascending. Sort descending"
+    );
+    headings.forEach((button) => {
+      const key = button.dataset.sort as SortKey;
+      const active = key === order.key;
+      const label =
+        key === "change" && current === "contracts"
+          ? filtered
+            ? "Latest match"
+            : "Latest change"
+          : sortLabels[key];
+      button.previousElementSibling!.setAttribute("hidden", "");
+      button.hidden = false;
+      button.textContent = label;
+      button.dataset.arrow = active ? (order.descending ? "↓" : "↑") : "↕";
+      button.setAttribute(
+        "aria-label",
+        "Sort by " +
+          label +
+          (active ? (order.descending ? ", currently descending" : ", currently ascending") : "")
+      );
+    });
+  };
+  displaySort(view, false);
+  const displayChips = (filters: Filters) => {
+    chips.hidden = !hasActiveFilters(filters);
+    chips.replaceChildren();
+    for (const name of FILTER_NAMES) {
+      if (!filters[name]) continue;
+      const control = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+      const label =
+        control instanceof HTMLSelectElement ? control.selectedOptions[0]!.text : filters[name];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label + " ×";
+      button.setAttribute("aria-label", "Remove " + name + " filter: " + label);
+      button.addEventListener("click", () => {
+        control.value = "";
+        form.querySelector("input")!.focus({ preventScroll: true });
+        void update(view, 1, "replace");
+      });
+      chips.append(button);
+    }
+  };
+
   const update = async (next: View, page: number, mode: HistoryMode, align = false) => {
     window.clearTimeout(timer);
     const key = ++request;
     const filters = readFilters(form);
     clear.hidden = !hasActiveFilters(filters);
+    displayChips(filters);
     const count = [filters.agency, filters.field, filters.direction].filter(Boolean).length;
     toggle.querySelector("[data-active-count]")!.textContent = count ? String(count) : "";
     feed.setAttribute("aria-busy", "true");
@@ -313,10 +401,8 @@ export const setupChangeFeed = () => {
       const total = next === "contracts" ? groups.length : matches.length;
       const pages = getChangePageCount(total);
       const current = Math.min(Math.max(1, page), pages);
-      const rows =
-        next === "contracts"
-          ? getChangePage(groups, current)
-          : getChangePage(matches, current).map((event) => ({ event, count: 1 }));
+      const allRows = next === "contracts" ? groups : matches.map((event) => ({ event, count: 1 }));
+      const rows = getChangePage(sortRows(allRows, order), current);
       const first = (current - 1) * CHANGE_PAGE_SIZE + 1;
       const nodes = rows.map((row) => renderRow(template, row, next, base));
       const returnToResults = align && table.getBoundingClientRect().top < results.offsetHeight;
@@ -324,21 +410,16 @@ export const setupChangeFeed = () => {
       feed.querySelector<HTMLElement>("[data-empty]")!.hidden = total > 0;
       feed.querySelector("[data-contract-count]")!.textContent = countText(groups.length);
       feed.querySelector("[data-change-count]")!.textContent = countText(matches.length);
-      feed.querySelector("[data-column]")!.textContent =
-        next === "changes"
-          ? "Change"
-          : hasActiveFilters(filters)
-            ? "Latest match"
-            : "Latest change";
+      displaySort(next, hasActiveFilters(filters));
       summary.textContent = resultText(first, first + rows.length - 1, total, next);
       view = next;
       feed.dataset.view = view;
       feed.dataset.currentPage = String(current);
       download.disabled = !hasActiveFilters(filters) || matches.length === 0;
-      const href = (p: number) => pageHref(base, view, filters, p);
+      const href = (p: number) => pageHref(base, view, filters, p, order);
       tabs.forEach((tab) => {
         const tabView = tab.dataset.switch as View;
-        tab.href = pageHref(base, tabView, filters, 1);
+        tab.href = pageHref(base, tabView, filters, 1, order);
         if (view === tabView) tab.setAttribute("aria-current", "page");
         else tab.removeAttribute("aria-current");
       });
@@ -372,6 +453,18 @@ export const setupChangeFeed = () => {
     }
   };
 
+  const sort = (key: SortKey) => {
+    order = {
+      key,
+      descending: key === order.key ? !order.descending : key !== "contract" && key !== "agency"
+    };
+    void update(view, 1, "push", true);
+  };
+  headings.forEach((button) =>
+    button.addEventListener("click", () => sort(button.dataset.sort as SortKey))
+  );
+  select.addEventListener("change", () => sort(select.value as SortKey));
+  reverse.addEventListener("click", () => sort(order.key));
   toggle.addEventListener("click", () => {
     toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
   });
@@ -420,6 +513,7 @@ export const setupChangeFeed = () => {
   });
 
   const restore = () => {
+    order = urlOrder();
     setFormFromUrl(form);
     const path = location.pathname.slice(base.length);
     const current = path.startsWith("changes/") ? "changes" : "contracts";
@@ -429,5 +523,5 @@ export const setupChangeFeed = () => {
   };
   window.addEventListener("popstate", restore);
   setFormFromUrl(form);
-  if (hasActiveFilters(readFilters(form))) restore();
+  if (hasActiveFilters(readFilters(form)) || order.key !== "date" || !order.descending) restore();
 };

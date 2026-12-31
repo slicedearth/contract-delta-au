@@ -1,153 +1,151 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import Icon from "../../components/Icon.astro";
 import rawDashboard from "../../data/dashboard.json";
 import type { Contract, Dashboard } from "../../types";
-import { formatDate, formatMoney, formatValue, truncateHash } from "../../lib/format";
+import { formatDate, formatMoney, formatValue } from "../../lib/format";
+import { valueSeries, versionLabel, comparableFields } from "../../lib/versions";
+import "../../styles/contract.css";
 
 export function getStaticPaths() {
-  const dashboard = rawDashboard as Dashboard;
-  return dashboard.contracts.map((contract) => ({
+  return (rawDashboard as Dashboard).contracts.map(contract => ({
     params: { id: contract.contract_id },
     props: { contract }
   }));
 }
 
-interface Props {
-  contract: Contract;
-}
-
+interface Props { contract: Contract }
 const { contract } = Astro.props;
 const base = import.meta.env.BASE_URL;
-const valueDirection = Number(contract.value_change ?? 0) >= 0 ? "increase" : "decrease";
-const title = `${contract.contract_id}: ${contract.description} | ContractDelta AU`;
-const description = `${contract.amendment_count} amendments and ${contract.events.length} field changes for ${contract.contract_id}.`;
+const { versions, currency, contract_id, amendment_count } = contract;
+const series = valueSeries(versions);
+const latest = versions.length - 1;
+const title = contract_id + ": " + contract.description + " | ContractDelta AU";
+const description = "Version history, contract details and source records for " + contract_id + ".";
+const money = (n: number) => formatMoney(String(n), currency);
+const delta = Number(contract.value_change);
+const changesFor = (release: string) => contract.events.filter(event => event.after_release_id === release);
+const labels = versions.map((v,i) => versionLabel(v) + " · " + formatDate(v.source_modified_at) + " · v" + (i+1));
 ---
-
 <BaseLayout title={title} description={description}>
-  <article class="contract-page">
-    <header class="contract-hero">
-      <a class="back-link" href={`${base}#changes`}>← Back to change feed</a>
-      <div class="contract-hero__identity">
-        <div>
-          <p class="eyebrow eyebrow--light"><span></span> Contract timeline</p>
-          <h1>{contract.contract_id}</h1>
-        </div>
-        <span class="amendment-badge">{contract.amendment_count} {contract.amendment_count === 1 ? "amendment" : "amendments"}</span>
+  <article class="page contract">
+    <a href={base} class="return-link">← Contract changes</a>
+    <header class="contract-title">
+      <div>
+        <p><code>{contract_id}</code> · {amendment_count} {amendment_count === 1 ? "amendment" : "amendments"}</p>
+        <h1>{contract.description}</h1>
       </div>
-      <p class="contract-description">{contract.description}</p>
-      <div class="contract-hero__parties">
-        <div><span>Agency</span><strong>{contract.agency_name}</strong></div>
-        <div><span>Supplier</span><strong>{contract.supplier_name}</strong></div>
+      <div class="contract-links">
+        <a class="button" href={base + contract.evidence_path} download><Icon name="download" /> Evidence JSON</a>
+        <a class="button button--primary" href={contract.official_record_url} rel="noreferrer">Official record <Icon name="external" /></a>
       </div>
     </header>
-
-    <section class="contract-value-panel" aria-labelledby="reported-value-heading">
+    <dl class="contract-facts">
+      <div><dt>Agency</dt><dd>{contract.agency_name}</dd></div>
+      <div><dt>Supplier</dt><dd>{contract.supplier_name}</dd></div>
+      <div><dt>Contract period</dt><dd>{formatDate(contract.contract_start_date)} to {formatDate(contract.contract_end_date)}</dd></div>
+    </dl>
+    <section class="value-history" aria-label="Reported value history">
       <div>
-        <p class="eyebrow"><span></span> Reported contract value</p>
-        <h2 id="reported-value-heading">{formatMoney(contract.current_reported_value, contract.currency)}</h2>
-        <p>Current maximum value reported over the contract’s life; it is not annual expenditure.</p>
+        <h2>Current reported value</h2>
+        <strong>{formatMoney(contract.current_reported_value, currency)}</strong>
+        {contract.value_change !== null && <p>
+          <b class:list={[delta > 0 && "rise",delta < 0 && "fall"]}>{delta>0 ? "+" : ""}{money(delta)}
+          {contract.value_change_percentage !== null && " (" + (delta > 0 ? "+" : "") + contract.value_change_percentage + "%)"}</b>
+          {" "}since first version
+        </p>}
+        <p class="note">Maximum over the life of the contract, not expenditure.</p>
       </div>
-      {contract.value_change !== null && (
-        <div class:list={["total-delta", `total-delta--${valueDirection}`]}>
-          <span>Since first version</span>
-          <strong>
-            {Number(contract.value_change) >= 0 ? "+" : "−"}{formatMoney(String(Math.abs(Number(contract.value_change))), contract.currency)}
-          </strong>
-          {contract.value_change_percentage !== null && <small>{Number(contract.value_change_percentage) >= 0 ? "+" : ""}{contract.value_change_percentage}%</small>}
-        </div>
-      )}
-    </section>
-
-    <div class="contract-content-grid">
-      <section class="timeline-section" aria-labelledby="timeline-heading">
-        <div class="section-heading compact-heading">
-          <div>
-            <p class="eyebrow"><span></span> Evidence history</p>
-            <h2 id="timeline-heading">Version timeline</h2>
+      {series ? <figure class="value-plot">
+        <figcaption>Reported value by version <span>Oldest to newest</span></figcaption>
+        <div class="plot-grid">
+          <div class:list={["plot-axis",series.high===series.low && "flat"]}>
+            <span>{money(series.high)}</span>
+            {series.high!==series.low && <span>{money(series.low)}</span>}
           </div>
-          <p>{contract.versions.length} source {contract.versions.length === 1 ? "version" : "versions"}</p>
+          <div class="plot-line">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
+              aria-label={"Reported values range from " + money(series.low) + " to " + money(series.high) + ". Exact values follow in the version history."}>
+              <path d="M0 6H100M0 50H100M0 94H100" class="guides" vector-effect="non-scaling-stroke" />
+              <path d={series.path} vector-effect="non-scaling-stroke" />
+            </svg>
+            {series.points.map(({x,y,index}) => (
+              <span style={{left:x+"%",top:y+"%"}} title={labels[index]+" · "+formatMoney(versions[index]!.reported_value,currency)}></span>
+            ))}
+          </div>
+          <div class="plot-labels"><span>v1</span>{latest>0 && <span>v{latest+1}</span>}</div>
         </div>
+        {series.points.length<versions.length && <p class="note">Gaps mark versions without a reported value.</p>}
+      </figure> : <p class="note">No comparable value series is available for these versions.</p>}
+    </section>
+    <details class="contract-meta">
+      <summary><Icon name="next" /> Contract details and source</summary>
+      <dl class="contract-facts">
+        <div><dt>Reference</dt><dd>{contract.title ?? "Not reported"}</dd></div>
+        <div><dt>Procurement method</dt><dd>{contract.procurement_method ?? "Not reported"}</dd></div>
+        <div><dt>Category code</dt><dd>{contract.category_code ?? "Not reported"}</dd></div>
+        <div><dt>Latest notice</dt><dd>{contract.notice_id} · <a href={contract.source_url} rel="noreferrer">OCDS JSON</a></dd></div>
+      </dl>
+    </details>
 
-        <ol class="timeline">
-          {contract.versions.map((version, index) => {
-            const versionEvents = contract.events.filter((event) => event.notice_id === version.notice_id);
-            return (
-              <li class:list={[index === contract.versions.length - 1 && "timeline__current"]}>
-                <div class="timeline__marker" aria-hidden="true">{index === 0 ? "●" : "Δ"}</div>
-                <article>
-                  <div class="timeline__topline">
-                    <span>{index === 0 ? "First published version" : `Amendment ${index}`}</span>
-                    {index === contract.versions.length - 1 && <b>Current</b>}
-                  </div>
-                  <div class="timeline__identity">
-                    <h3>{version.notice_id}</h3>
-                    <time datetime={version.source_modified_at}>{formatDate(version.source_modified_at, true)}</time>
-                  </div>
-                  <dl class="timeline__facts">
-                    <div><dt>Reported value</dt><dd>{formatMoney(version.reported_value, version.currency)}</dd></div>
-                    <div><dt>Contract period</dt><dd>{formatDate(version.contract_start_date)} to {formatDate(version.contract_end_date)}</dd></div>
-                    <div><dt>Supplier</dt><dd>{version.supplier_name}</dd></div>
-                  </dl>
-                  {versionEvents.length > 0 && (
-                    <div class="timeline__changes">
-                      <p>Changes in this version</p>
-                      {versionEvents.map((event) => (
-                        <div class="timeline-change">
-                          <span class:list={["direction-icon", `direction-icon--${event.direction}`]} aria-hidden="true">
-                            {event.direction === "increase" || event.direction === "extension" ? "↗" : event.direction === "decrease" || event.direction === "reduction" ? "↘" : "↔"}
-                          </span>
-                          <div>
-                            <strong>{event.summary}</strong>
-                            <span>{formatValue(event.old_value, event.field_name, version.currency)} → {formatValue(event.new_value, event.field_name, version.currency)}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <div class="timeline__record-links">
-                    <a class="text-link" href={version.official_record_url} rel="noreferrer">Official record ↗</a>
-                    <a class="text-link muted-link" href={version.source_url} rel="noreferrer">OCDS JSON ↗</a>
-                  </div>
-                  <details class="evidence-details">
-                    <summary>Evidence identifiers</summary>
-                    <dl>
-                      <div><dt>Release ID</dt><dd><code>{version.source_release_id}</code></dd></div>
-                      <div><dt>Normalised SHA-256</dt><dd><code title={version.source_hash}>{truncateHash(version.source_hash)}</code></dd></div>
-                    </dl>
+    <section id="history" aria-labelledby="timeline-heading">
+      <div class="history-tools">
+        <h2 id="timeline-heading">Version history <span>{versions.length}</span></h2>
+        {versions.length>1 && <button data-compare type="button" hidden aria-controls="comparison" aria-expanded="false"><Icon name="compare" /> Compare versions</button>}
+      </div>
+      {versions.length>1 && <section id="comparison" hidden aria-label="Compare contract versions"
+        data-versions={JSON.stringify(versions.map(comparableFields))}>
+        <div class="pair">
+          {["From","To"].map((label, pos)=><label>{label}
+            <select>
+              {labels.map((name,index)=><option value={index} selected={index===(pos===0?0:latest)}>{name}</option>)}
+            </select>
+          </label>)}
+        </div>
+        <p class="note" role="status"></p>
+        <dl class="field-changes"></dl>
+      </section>}
+      <ol class="versions" role="list">
+        {versions.slice().reverse().map((v, offset)=>{
+          const index = latest - offset;
+          const changes = changesFor(v.source_release_id);
+          const identity = "v"+(index+1);
+          return <li>
+            <details class="version" id={identity} open={offset===0}>
+              <summary>
+                <Icon name="next"/>
+                <span class="version-id">{versionLabel(v)}{offset===0 && <small>Current</small>}</span>
+                <time datetime={v.source_modified_at}>{formatDate(v.source_modified_at)}</time>
+                <span class="version-field">{changes.length===1 ? changes[0]!.field_label : changes.length ? changes.length+" fields" : index===0 ? "First version" : "No field changes"}</span>
+                <span class="version-value">{formatMoney(v.reported_value,v.currency)}</span>
+              </summary>
+              <div class="version-body">
+                <p class="version-meta"><a href={"#"+identity}>{identity} · {v.notice_id}</a> · {formatDate(v.source_modified_at,true)}</p>
+                {changes.length>0 ? <dl class="field-changes">{changes.map(event=><div>
+                  <dt>{event.field_label}</dt>
+                  <dd><span class="visually-hidden">Before: </span>{formatValue(event.old_value,event.field_name,v.currency)}</dd>
+                  <dd><span aria-hidden="true">→ </span><span class="visually-hidden">After: </span>{formatValue(event.new_value,event.field_name,v.currency)}</dd>
+                  <dd class="change-explanation">{event.summary}</dd>
+                </div>)}</dl> : <p>{index===0 ? "First recorded version." : "No tracked fields changed."}</p>}
+                <div class="source-line">
+                  <a href={v.official_record_url} rel="noreferrer">Official record <Icon name="external"/></a>
+                  <a href={v.source_url} rel="noreferrer">OCDS JSON <Icon name="external"/></a>
+                  <details>
+                    <summary><Icon name="next"/> Evidence identifiers</summary>
+                    <p>Release ID <code>{v.source_release_id}</code></p>
+                    <p>Normalised SHA-256 <code>{v.source_hash}</code></p>
                   </details>
-                </article>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      <aside class="contract-sidebar">
-        <section>
-          <h2>Contract facts</h2>
-          <dl class="fact-list">
-            <div><dt>Reference</dt><dd>{contract.title ?? "Not reported"}</dd></div>
-            <div><dt>Category code</dt><dd>{contract.category_code ?? "Not reported"}</dd></div>
-            <div><dt>Procurement method</dt><dd>{contract.procurement_method ?? "Not reported"}</dd></div>
-            <div><dt>Start date</dt><dd>{formatDate(contract.contract_start_date)}</dd></div>
-            <div><dt>End date</dt><dd>{formatDate(contract.contract_end_date)}</dd></div>
-            <div><dt>Latest notice</dt><dd>{contract.notice_id}</dd></div>
-          </dl>
-        </section>
-        <section class="evidence-box">
-          <span aria-hidden="true">⌁</span>
-          <h2>Inspect the evidence</h2>
-          <p>Compare the official notice with the source JSON and ContractDelta evidence bundle.</p>
-          <a class="button button--primary" href={contract.official_record_url} rel="noreferrer">Open official record ↗</a>
-          <a class="button button--ghost-dark" href={contract.source_url} rel="noreferrer">Open OCDS JSON ↗</a>
-          <a class="button button--ghost-dark" href={`${base}${contract.evidence_path}`} download>Download evidence JSON ↓</a>
-        </section>
-        <section class="sidebar-note">
-          <h2>Use with care</h2>
-          <p>A source change can reflect a legitimate variation or a data correction. Review the primary record and surrounding context.</p>
-          <a class="text-link" href={`${base}methodology/`}>Methodology & limitations →</a>
-        </section>
-      </aside>
-    </div>
+                </div>
+              </div>
+            </details>
+          </li>
+        })}
+      </ol>
+    </section>
+    <p class="note">Amendments may reflect corrections or legitimate variations. A change is not evidence of misconduct. <a href={base+"methodology/#limitations"}>Methodology and limitations</a></p>
   </article>
 </BaseLayout>
+<script>
+  import { setupComparison } from "../../lib/comparison";
+  setupComparison();
+</script>

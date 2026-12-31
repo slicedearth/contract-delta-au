@@ -1,119 +1,93 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import rawDashboard from "../data/dashboard.json";
-import type { Dashboard } from "../types";
+import "../styles/methodology.css";
 
-const dashboard = rawDashboard as Dashboard;
 const base = import.meta.env.BASE_URL;
+const sections = [
+  ["collection","Notice selection"],
+  ["normalisation","Preparing records"],
+  ["comparison","Comparing versions"],
+  ["examples","Worked examples"],
+  ["quality","Quality checks"],
+  ["limitations","Limitations"],
+  ["responsible-use","Responsible use"]
+] as const;
 ---
-
-<BaseLayout
-  title="Methodology and limitations | ContractDelta AU"
-  description="How ContractDelta normalises, compares, verifies, and responsibly describes AusTender contract changes."
->
-  <header class="page-hero methodology-hero">
-    <h1>Methodology and limitations</h1>
-    <p>How ContractDelta selects notices, compares amendments and checks the published records.</p>
-  </header>
-
-  <section class="principle-grid">
-    <article><span>01</span><h2>Source fact</h2><p>A value, date, party, or category reported in a public AusTender OCDS release.</p></article>
-    <article><span>02</span><h2>Calculated fact</h2><p>A deterministic before-and-after difference, percentage, or calendar-day count.</p></article>
-    <article><span>03</span><h2>Context</h2><p>Notice sequence, agency, supplier, category, timestamps, and primary record links.</p></article>
-    <article><span>04</span><h2>Interpretation</h2><p>Reserved for researchers after reviewing source documents and surrounding evidence.</p></article>
-  </section>
-
-  <div class="methodology-layout">
-    <aside class="method-nav">
-      <p>On this page</p>
-      <a href="#collection">Collection</a>
-      <a href="#normalisation">Normalisation</a>
-      <a href="#comparison">Comparison</a>
-      <a href="#quality">Quality controls</a>
-      <a href="#limitations">Limitations</a>
-      <a href="#responsible-use">Responsible use</a>
-    </aside>
-    <div class="method-copy">
-      <section id="collection">
-        <p class="eyebrow"><span></span> Collection</p>
-        <h2>Evidence begins at the source</h2>
-        <p>
-          Scheduled runs query the public AusTender OCDS API by latest-modified date. Every
-          opaque next-page link is checked for HTTPS, the official host, and the expected path
-          before it is followed.
-        </p>
-        <p>
-          A date-range response can contain an amendment without its parent release. In that
-          case ContractDelta fetches the full Contract Notice history before comparing values.
-          This prevents an amendment from being mistaken for a newly published contract.
-        </p>
-        <p>
-          Each interval identifies explicit amendment contracts, ranks them by current reported
-          value with deterministic source-time and contract-ID tie-breakers, and hydrates only
-          the highest-ranked bounded set. The data page publishes the discovered, selected, and
-          skipped counts for the latest interval. This is a reproducible coverage boundary, not
-          an exhaustive census of every amendment.
-        </p>
-      </section>
-      <section id="normalisation">
-        <p class="eyebrow"><span></span> Normalisation</p>
-        <h2>Compare meaning, not formatting</h2>
-        <ul class="check-list">
-          <li>Currency values use exact two-decimal arithmetic.</li>
-          <li>Contract timestamps are converted to the Canberra calendar date.</li>
-          <li>Source modification timestamps remain in UTC.</li>
-          <li>Whitespace, empty values, and HTML entities are normalised.</li>
-          <li>Explicit `-A#` identifiers define amendment order.</li>
-          <li>Supplier fields containing contact details, ABNs, or addresses use <code>Supplier not reported</code>.</li>
-          <li>Matching content in other retained fields stops publication.</li>
-        </ul>
-      </section>
-      <section id="comparison">
-        <p class="eyebrow"><span></span> Comparison</p>
-        <h2>One event per changed field</h2>
-        <div class="formula-card">
-          <span>Value change</span>
-          <code>absolute = current − previous</code>
-          <code>percentage = absolute ÷ previous × 100</code>
-          <small>No percentage is calculated when the previous value is zero or absent.</small>
-        </div>
-        <p>
-          Each event records its before and after release IDs, normalised SHA-256 hashes,
-          source timestamp, official record URL, OCDS JSON URL, and exact old and new values. Formatting-only
-          changes produce no event. Null-to-value transitions do.
-        </p>
-      </section>
-      <section id="quality">
-        <p class="eyebrow"><span></span> Quality controls</p>
-        <h2>Fail closed when confidence falls</h2>
-        <p>Publication stops when validation failures exceed 2%, all releases fail, pagination exceeds its bound, or a pagination link crosses the official source boundary.</p>
-        <p>Publication also stops if the source publisher or data licence changes unexpectedly. Temporary source failures are retried, and a temporarily missing record never deletes preserved history.</p>
-        <p>Each successful run publishes a manifest with counts, failures, source URLs, parser version, and dataset hashes. CSV text is neutralised when it could be interpreted as a spreadsheet formula; JSON retains the exact normalised value.</p>
-        <p>Every published source path is validated before a request. The weekly update availability-checks a deterministic sample of up to 100 recent destinations. Definite missing-record responses stop the run; redirects, access controls, rate limits, server errors, and network failures are reported as indeterminate for manual review.</p>
-      </section>
-      <section id="limitations">
-        <p class="eyebrow"><span></span> Limitations</p>
-        <h2>What the data cannot prove</h2>
-        <ul class="limit-list">
-          <li><strong>Cause.</strong> A modification can be a correction or legitimate variation.</li>
-          <li><strong>Expenditure.</strong> Reported contract value is not annual or realised spending.</li>
-          <li><strong>Identity.</strong> A supplier name can change without a legal-entity change.</li>
-          <li><strong>Complete scope.</strong> The primary UNSPSC code does not describe every deliverable.</li>
-          <li><strong>Coverage.</strong> Per-interval selection is capped and prioritises higher current reported values.</li>
-          <li><strong>Misconduct.</strong> No change, count, or magnitude is evidence of wrongdoing.</li>
-          <li><strong>Privacy.</strong> A supplier name can identify an individual even though contact details and addresses are excluded.</li>
-        </ul>
-      </section>
-      <section id="responsible-use" class="method-callout">
-        <p class="eyebrow eyebrow--light"><span></span> Responsible use</p>
-        <h2>Investigate carefully</h2>
-        <p>{dashboard.disclaimer}</p>
-        <p>Inspect primary records, seek surrounding documents, publish uncertainty, and give affected organisations a fair opportunity to provide context.</p>
-        <div class="hero__actions">
-          <a class="button button--light" href={`${base}#changes`}>Explore changes →</a>
-          <a class="button button--outline-light" href={`${base}data/`}>Download data</a>
-        </div>
-      </section>
+<BaseLayout title="Methodology and limitations | ContractDelta AU"
+  description="How ContractDelta selects and compares AusTender contract notices, with worked examples.">
+  <div class="page methodology">
+    <header class="page-heading">
+      <h1>Methodology and limitations</h1>
+      <p>How notices enter the register, how changes are calculated and what the figures can tell you.</p>
+    </header>
+    <div class="guide">
+      <nav aria-label="On this page">
+        <strong>On this page</strong>
+        {sections.map(([id,label])=><a href={"#"+id}>{label}</a>)}
+      </nav>
+      <article>
+        <section id="collection">
+          <h2>Notice selection</h2>
+          <p>ContractDelta checks the AusTender Open Contracting Data Standard (OCDS) API for contract notices modified during each collection interval.</p>
+          <p>It ranks contracts with explicit amendments by current reported value, then by source modification time and contract ID. It requests the full history for the highest-ranked contracts up to the interval limit. This recovers earlier versions that may be missing from the date search.</p>
+          <p><a href={base+"data/#coverage"}>Collection coverage</a> shows how many contracts were found and selected in the latest interval. A contract missing from the register may have fallen outside the selection.</p>
+        </section>
+        <section id="normalisation">
+          <h2>Preparing records</h2>
+          <ul>
+            <li>Amounts are normalised to two decimal places. Extra whitespace and HTML entities are cleaned before comparison.</li>
+            <li>Contract dates use the Canberra calendar. Source timestamps are stored in UTC and displayed in Canberra time.</li>
+            <li>Amendment numbers determine the order of versions. For example, <code>A10</code> follows <code>A9</code> even if both records share a timestamp.</li>
+            <li>Supplier names containing contact details, ABNs or addresses are replaced with “Supplier not reported”. Matches in other retained fields stop publication.</li>
+          </ul>
+        </section>
+        <section id="comparison">
+          <h2>Comparing versions</h2>
+          <p>One amendment can change several fields. A change to both the value and end date counts as one amendment and two changes. Formatting differences alone do not count.</p>
+          <p><a href={base}>Contracts</a> shows the latest matching change per contract. Reported value takes priority if several fields change together. <a href={base+"changes/"}>All changes</a> lists each field separately. Filters apply before grouping.</p>
+          <p>Open a contract to compare any two versions. The chart follows version order, so horizontal spacing does not represent elapsed time. The difference between the first and current versions can differ from the latest amendment.</p>
+        </section>
+        <section id="examples">
+          <h2>Worked examples</h2>
+          <p>These illustrative figures are not contract records.</p>
+          <dl>
+            <div>
+              <dt>Reported value</dt>
+              <dd>A change from $80,000 to $100,000 is an increase of $20,000. Divide the difference by the previous value and multiply by 100 to get the percentage.</dd>
+              <dd><code>20,000 ÷ 80,000 × 100 = 25%</code></dd>
+            </div>
+            <div>
+              <dt>End date</dt>
+              <dd>Moving the end date from 30 June to 31 July in the same year adds 31 calendar days. Reversing those dates shortens the period by 31 days.</dd>
+            </div>
+            <div>
+              <dt>Missing or zero value</dt>
+              <dd>A value changing from “Not reported” to $5,000 is a field change, but the size of the increase is unknown. If the previous value was explicitly zero, the difference is $5,000. Neither case has a meaningful percentage change.</dd>
+            </div>
+          </dl>
+        </section>
+        <section id="quality">
+          <h2>Quality checks</h2>
+          <p>Publication stops if more than 2% of releases fail validation, all releases fail, the publisher or licence changes unexpectedly, or pagination exceeds its limit or leaves the permitted source. Temporary failures are retried. A missing record does not erase earlier versions.</p>
+          <p>All published source paths are validated. The weekly check tests up to 100 recent links. A definite missing record stops publication. Redirects, restricted access, rate limiting, server errors and network failures are recorded as inconclusive.</p>
+          <p>Change records include source release IDs, timestamps and hashes of the normalised versions. CSV text that could be interpreted as a spreadsheet formula is neutralised. JSON keeps the normalised values. Retrieval manifests and the full stored history remain private.</p>
+        </section>
+        <section id="limitations">
+          <h2>Limitations</h2>
+          <ul>
+            <li>Reported contract values are maximums over the life of a contract. They do not measure actual payments or annual expenditure.</li>
+            <li>Selection favours higher reported values. Counts describe the published records, not all Australian Government procurement.</li>
+            <li>A supplier name change need not mean a change of legal entity. Names can identify individuals even after contact details are removed.</li>
+            <li>A primary category code may cover only part of the work.</li>
+          </ul>
+        </section>
+        <section id="responsible-use">
+          <h2>Responsible use</h2>
+          <p>{rawDashboard.disclaimer}</p>
+          <p>Check the official notice and source JSON, seek relevant context and give affected organisations a fair opportunity to respond. See <a href={base+"data/#downloads"}>downloads and attribution</a> for the source licence.</p>
+        </section>
+      </article>
     </div>
   </div>
 </BaseLayout>

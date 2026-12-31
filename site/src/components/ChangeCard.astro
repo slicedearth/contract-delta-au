@@ -14,7 +14,8 @@ const url = import.meta.env.BASE_URL + "contracts/" + event.contract_id + "/";
     <div class="record-ref">
       <span data-text="notice">{text.notice}</span>
       <time datetime={event.detected_at} data-text="date">{text.date}</time>
-      <span data-text="count">{text.count}</span>
+      <a href={url+"#history"} data-history data-text="count" hidden={view!=="contracts"}>{text.count}</a>
+      <span data-field-label data-text="field" hidden={view==="contracts"}>{text.field}</span>
     </div>
   </div>
   <div class="record-agency" data-text="agency">{text.agency}</div>

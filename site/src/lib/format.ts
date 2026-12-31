@@ -30,5 +30,3 @@ export const formatValue = (value: string | null, field: string, currency = "AUD
   if (field.includes("date")) return formatDate(value);
   return value;
 };
-
-export const truncateHash = (value: string) => `${value.slice(0, 12)}…${value.slice(-8)}`;
