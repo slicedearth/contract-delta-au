@@ -15,12 +15,8 @@ const boundedCoverage = coverage.mode === "bounded_amendments";
   description="Download ContractDelta change events and inspect agency and supplier summaries."
 >
   <header class="page-hero">
-    <p class="eyebrow eyebrow--light"><span></span> Open data</p>
-    <h1>Review the facts.<br /><em>Take the evidence.</em></h1>
-    <p>
-      Compact, privacy-minimised outputs with source attribution. Use the CSV for analysis or
-      the JSON for release-level provenance.
-    </p>
+    <h1>Data and downloads</h1>
+    <p>Download changes, compare agencies and suppliers, or check which notices were included.</p>
   </header>
 
   <section class="download-band">
@@ -50,7 +46,7 @@ const boundedCoverage = coverage.mode === "bounded_amendments";
         <p class="eyebrow"><span></span> Dataset status</p>
         <h2>What is currently published</h2>
       </div>
-      <p class="updated-stamp">Source current to<br /><strong>{formatDate(dashboard.latest_source_modified_at, true)}</strong></p>
+      <p class="updated-stamp">Latest source record<br /><strong>{formatDate(dashboard.latest_source_modified_at, true)}</strong></p>
     </div>
     <div class="data-stat-grid">
       <div><span>Changed contracts</span><strong>{dashboard.stats.changed_contracts}</strong></div>
@@ -95,7 +91,7 @@ const boundedCoverage = coverage.mode === "bounded_amendments";
     </section>
   </section>
 
-  <section class="attribution-panel">
+  <section id="coverage" class="attribution-panel">
     <div><span aria-hidden="true">◎</span><h2>Collection coverage</h2></div>
     <div>
       <p>{coverage.selection_method}</p>

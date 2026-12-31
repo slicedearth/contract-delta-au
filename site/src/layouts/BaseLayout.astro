@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-import { ClientRouter } from "astro:transitions";
+import Icon from "../components/Icon.astro";
 
 interface Props {
   title?: string;
@@ -14,6 +14,13 @@ const {
   image = "social-card.svg"
 } = Astro.props;
 const base = import.meta.env.BASE_URL;
+const links = [
+  { label: "Changes", href: base },
+  { label: "Data & downloads", href: base + "data/" },
+  { label: "Methodology", href: base + "methodology/" }
+];
+const current = links.slice(1).find(link => Astro.url.pathname.startsWith(link.href)) ?? links[0];
+const source = "https://www.data.gov.au/data/dataset/historical-australian-government-contract-data";
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const imageUrl = new URL(`${base}${image}`, Astro.site);
 ---
@@ -40,36 +47,38 @@ const imageUrl = new URL(`${base}${image}`, Astro.site);
     <meta property="og:image" content={imageUrl} />
     <meta name="twitter:card" content="summary_large_image" />
     <title>{title}</title>
-    <ClientRouter fallback="swap" />
   </head>
-  <body transition:animate="none">
+  <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="site-header">
-      <a class="brand" href={base} aria-label="ContractDelta AU home">
-        <span class="brand-mark" aria-hidden="true">Δ</span>
-        <span>ContractDelta <b>AU</b></span>
-      </a>
-      <nav aria-label="Primary navigation">
-        <a href={`${base}#changes`}>Changes</a>
-        <a href={`${base}data/`}>Data</a>
-        <a href={`${base}methodology/`}>Methodology</a>
-        <a
-          class="nav-source"
-          href="https://www.data.gov.au/data/dataset/historical-australian-government-contract-data"
-          rel="noreferrer"
-        >Source ↗</a>
-      </nav>
+      <div class="header-inner">
+        <a class="brand" href={base} aria-label="ContractDelta AU home">
+          <Icon name="brand" />
+          ContractDelta <b>AU</b>
+        </a>
+        <nav aria-label="Primary navigation">
+          {links.map(link => <a href={link.href} aria-current={link === current ? "page" : undefined}>{link.label}</a>)}
+        </nav>
+        <a class="nav-source" href={source} rel="noreferrer">AusTender <Icon name="external" /></a>
+        <details class="mobile-menu" data-menu>
+          <summary>Menu <Icon name="menu" /></summary>
+          <nav aria-label="Mobile navigation">
+            {links.map(link => <a href={link.href} aria-current={link === current ? "page" : undefined}>{link.label}</a>)}
+            <a href={source} rel="noreferrer">AusTender <Icon name="external" /></a>
+          </nav>
+        </details>
+      </div>
     </header>
     <main id="main-content">
       <slot />
     </main>
     <footer class="site-footer">
       <div>
-        <a class="brand footer-brand" href={base}>
-          <span class="brand-mark" aria-hidden="true">Δ</span>
-          <span>ContractDelta AU</span>
+        <a class="brand" href={base}>
+          <Icon name="brand" />
+          ContractDelta <b>AU</b>
         </a>
-        <p>Independent, evidence-first analysis of public procurement records.</p>
+        <p>Changes to Australian Government contract notices published on AusTender.</p>
       </div>
       <div class="footer-links">
         <a href={`${base}methodology/`}>Methodology & limitations</a>
@@ -82,5 +91,23 @@ const imageUrl = new URL(`${base}${image}`, Astro.site);
         <a href="https://creativecommons.org/licenses/by/3.0/au/" rel="noreferrer">CC BY 3.0 AU</a>.
       </p>
     </footer>
+    <script>
+      const menus = document.querySelectorAll<HTMLDetailsElement>("[data-menu]");
+      const dismissMenus = (event: Event) => {
+        for (const menu of menus) {
+          if (event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+        }
+      };
+      document.addEventListener("click", dismissMenus);
+      document.addEventListener("focusin", dismissMenus);
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        for (const menu of menus) {
+          if (!menu.open) continue;
+          menu.open = false;
+          menu.querySelector("summary")?.focus();
+        }
+      });
+    </script>
   </body>
 </html>

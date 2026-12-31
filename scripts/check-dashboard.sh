@@ -8,11 +8,21 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory "$preview" &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 
-url='http://127.0.0.1:4173/contract-delta-au/?query=CN4260041'
-curl --retry 5 --retry-connrefused --silent --show-error --fail "$url" -o /dev/null
+base='http://127.0.0.1:4173/contract-delta-au/'
+curl --retry 5 --retry-connrefused --silent --show-error --fail "$base" -o /dev/null
 kill -0 "$server"
-"${CHROME_BIN:-google-chrome}" --headless --user-data-dir="$preview/profile" \
-  --virtual-time-budget=5000 --dump-dom "$url" > "$preview/page.html"
-grep -Fq 'data-filter-enhanced="true"' "$preview/page.html"
-grep -Fq 'matching changes across the full dataset. Showing 1 to 1 on filtered page 1 of 1' \
-  "$preview/page.html"
+
+check_view() {
+  "${CHROME_BIN:-google-chrome}" --headless --user-data-dir="$preview/profile" \
+    --virtual-time-budget=5000 --dump-dom "${base}$1?query=CN4175467" > "$preview/page.html"
+  grep -Fq 'data-filter-enhanced="true"' "$preview/page.html"
+  grep -Fq 'data-text="notice">CN4175467-A2' "$preview/page.html"
+}
+
+check_view ''
+grep -Fq '1 to 1 of 1 contract' "$preview/page.html"
+grep -Fq 'data-text="count">2 changes' "$preview/page.html"
+
+check_view 'changes/'
+grep -Fq '1 to 2 of 2 changes' "$preview/page.html"
+grep -Fq 'data-text="notice">CN4175467-A1' "$preview/page.html"

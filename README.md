@@ -64,10 +64,10 @@ history or a deployment artifact.
 Full state, events, manifests, and checkpoints live in a separate private repository. The
 public repository retains source code, privacy-minimised fixtures, and non-identifying update
 counts. Production dashboard data and downloads are generated inside the deployment runner
-and are never committed to public Git history. The change feed uses 50-event static pages with
-prefetched client-side navigation and sticky controls, so every published event remains
-browsable without making any one page grow without bound. Filters load the published event
-export on demand, search the full dataset, and paginate matching results in the browser.
+and are never committed to public Git history. The register shows the latest matching change
+for each contract. Select **All changes** to see individual field comparisons. Both views
+offer static pages of up to 50 rows. Search, filters and CSV exports cover all matching
+events, including those on other pages.
 
 ## Local development
 
@@ -89,7 +89,7 @@ Run the checks:
 .venv/bin/ruff check .
 .venv/bin/pytest --cov=contract_delta --cov-report=term-missing
 .venv/bin/contract-delta check-source-links
-cd site && npm run check && npm run build
+cd site && npm test && npm run check && npm run build
 ```
 
 Fetch a live latest-modified window:
